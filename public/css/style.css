@@ -689,3 +689,7 @@ img.marca-icono {
     font-size: 0.85rem;
     color: var(--texto-suave);
 }
+
+#btn-ver-deudores {
+    margin-top: 0.6rem;
+}

@@ -9,7 +9,7 @@ class Resumen {
     }
 
     static async calcular(desde, hasta) {
-        const [ventas, cobros, gastos, porCobrar] = await Promise.all([
+        const [ventas, cobros, gastos] = await Promise.all([
             // Ventas activas hechas en el período
             pool.query(
                 `SELECT COUNT(*)::INT AS cantidad,
@@ -39,26 +39,14 @@ class Resumen {
                  FROM gastos
                  WHERE fecha BETWEEN $1 AND $2`,
                 [desde, hasta]
-            ),
-            // Total que le deben hoy (todas las ventas activas, sin importar el período)
-            pool.query(
-                `SELECT (
-                    COALESCE((SELECT SUM(total_venta) FROM ventas WHERE estado = 'activa'), 0)
-                    - COALESCE((SELECT SUM(p.monto)
-                                FROM pagos p
-                                JOIN ventas v ON v.id = p.venta_id
-                                WHERE p.anulado = FALSE AND v.estado = 'activa'), 0)
-                 )::FLOAT AS por_cobrar`
             )
         ]);
 
         return {
             ventas: ventas.rows[0],
             cobros: cobros.rows,
-            gastos: gastos.rows[0],
-            por_cobrar: porCobrar.rows[0].por_cobrar
+            gastos: gastos.rows[0]
         };
     }
 }
-
 module.exports = Resumen;
