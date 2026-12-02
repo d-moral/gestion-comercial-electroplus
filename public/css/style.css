@@ -659,3 +659,33 @@ img.marca-icono {
 .hidden {
     display: none !important;
 }
+
+.resumen-periodo {
+    margin-top: 1rem;
+    font-weight: 600;
+    color: var(--texto-suave);
+}
+
+.resumen-principal {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.resumen-tarjeta {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 1.25rem;
+    background: var(--acento-suave);
+    border-radius: 8px;
+}
+
+.resumen-tarjeta strong {
+    font-size: 1.8rem;
+}
+
+.resumen-detalle {
+    font-size: 0.85rem;
+    color: var(--texto-suave);
+}
