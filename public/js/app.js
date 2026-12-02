@@ -1174,7 +1174,7 @@ async function cargarResumen() {
             <div class="venta-totales">
                 <div><span class="etiqueta">Costo</span><strong>${dinero(d.ventas.total_costo)}</strong></div>
                 <div><span class="etiqueta">Ganancia bruta</span><strong>${dinero(d.ventas.ganancia_vendida)}</strong></div>
-                <div><span class="etiqueta">Margen</span><strong>${textoMargen}</strong></div>
+                <div><span class="etiqueta">Margen bruto</span><strong>${textoMargen}</strong></div>
             </div>
             <p class="nota-resumen">Ganancia de lo vendido en el período, antes de descontar gastos. El margen indica qué parte de cada peso vendido es ganancia.</p>
 
@@ -1184,17 +1184,17 @@ async function cargarResumen() {
                 <div><span class="etiqueta">Gastos registrados (${d.gastos.cantidad})</span><strong>- ${dinero(d.gastos.total)}</strong></div>
                 <div><span class="etiqueta">Saldo del período</span><strong>${dinero(d.ganancia_real)}</strong></div>
             </div>
-            <p class="nota-resumen">Es la ganancia de lo que se cobró menos los gastos cargados; no es la ganancia contable del negocio. La ganancia cobrada es proporcional a lo que entró: si una venta tiene 40% de ganancia y el cliente pagó $1.000, cuentan $400.</p>
+            <p class="nota-resumen">Es la ganancia de lo cobrado menos los gastos registrados. No significa necesariamente que ese dinero esté disponible en caja. Los gastos se cuentan desde que se registran, aunque todavía no se hayan pagado. Si una venta tiene un 40% de ganancia y el cliente pagó $1.000, se cuentan $400 de ganancia.</p>
 
                         <h4 class="subtitulo">Deuda total de clientes</h4>
             <div class="venta-totales venta-cobranza">
                 <div><span class="etiqueta">Pendiente de cobro</span><strong>${dinero(d.deuda.total)}</strong></div>
-                <div><span class="etiqueta">De eso, vencido</span><strong>${d.deuda.vencido > 0 ? `<span class="atraso">${dinero(d.deuda.vencido)}</span>` : dinero(0)}</strong></div>
+                <div><span class="etiqueta">Deuda vencida</span><strong>${d.deuda.vencido > 0 ? `<span class="atraso">${dinero(d.deuda.vencido)}</span>` : dinero(0)}</strong></div>
                 <div><span class="etiqueta">Clientes que deben</span><strong>${d.deuda.clientes}</strong></div>
                 <div><span class="etiqueta">Ventas con saldo</span><strong>${d.deuda.ventas}</strong></div>
             </div>
             <p class="nota-resumen">Saldo pendiente de todas las ventas activas, a la fecha de hoy (no depende del período elegido).</p>
-            <button type="button" id="btn-ver-deudores" class="btn-secundario">Ver quién debe</button>
+            <button type="button" id="btn-ver-deudores" class="btn-secundario">Consultar deudores</button>
         `;
     } catch (error) {
         contenido.innerHTML = '<p class="mensaje-error">Error al cargar el resumen</p>';
