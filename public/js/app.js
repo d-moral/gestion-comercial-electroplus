@@ -12,7 +12,7 @@ function mostrarPanel(nombre) {
         cargarClientes();
     }
     if (nombre === 'ventas') cargarVentas();
-    if (nombre === 'cobros') cargarCobros();
+    if (nombre === 'cobros') return cargarCobros();
     if (nombre === 'gastos') cargarGastos();
     if (nombre === 'inicio') cargarResumen();
     if (nombre === 'proveedores') cargarProveedores();
@@ -1186,11 +1186,15 @@ async function cargarResumen() {
             </div>
             <p class="nota-resumen">Es la ganancia de lo que se cobró menos los gastos cargados; no es la ganancia contable del negocio. La ganancia cobrada es proporcional a lo que entró: si una venta tiene 40% de ganancia y el cliente pagó $1.000, cuentan $400.</p>
 
-            <h4 class="subtitulo">Deuda total de clientes</h4>
+                        <h4 class="subtitulo">Deuda total de clientes</h4>
             <div class="venta-totales venta-cobranza">
-                <div><span class="etiqueta">Pendiente de cobro</span><strong>${dinero(d.por_cobrar)}</strong></div>
+                <div><span class="etiqueta">Pendiente de cobro</span><strong>${dinero(d.deuda.total)}</strong></div>
+                <div><span class="etiqueta">De eso, vencido</span><strong>${d.deuda.vencido > 0 ? `<span class="atraso">${dinero(d.deuda.vencido)}</span>` : dinero(0)}</strong></div>
+                <div><span class="etiqueta">Clientes que deben</span><strong>${d.deuda.clientes}</strong></div>
+                <div><span class="etiqueta">Ventas con saldo</span><strong>${d.deuda.ventas}</strong></div>
             </div>
             <p class="nota-resumen">Saldo pendiente de todas las ventas activas, a la fecha de hoy (no depende del período elegido).</p>
+            <button type="button" id="btn-ver-deudores" class="btn-secundario">Ver quién debe</button>
         `;
     } catch (error) {
         contenido.innerHTML = '<p class="mensaje-error">Error al cargar el resumen</p>';
@@ -1213,6 +1217,13 @@ document.getElementById('btn-resumen-mes').addEventListener('click', () => {
     document.getElementById('resumen-desde').value = `${hoy.slice(0, 8)}01`;
     document.getElementById('resumen-hasta').value = hoy;
     cargarResumen();
+});
+
+// "Ver quién debe": lleva a Cobros y baja hasta el listado de deudores
+document.getElementById('resumen-contenido').addEventListener('click', async (e) => {
+    if (!e.target.closest('#btn-ver-deudores')) return;
+    await mostrarPanel('cobros');
+    document.getElementById('cobros-deudores').closest('.bloque-cobros').scrollIntoView({ behavior: 'smooth' });
 });
 
 // Inicio es el panel que se ve al abrir el sistema
