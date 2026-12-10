@@ -693,3 +693,8 @@ img.marca-icono {
 #btn-ver-deudores {
     margin-top: 0.6rem;
 }
+
+.badge.pagada {
+    background: #dbeafe;
+    color: #1d4ed8;
+}

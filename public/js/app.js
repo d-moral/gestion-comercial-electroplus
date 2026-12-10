@@ -287,7 +287,7 @@ async function cargarVentas() {
                     <td class="num">${dinero(v.total_venta)}</td>
                     <td class="num">${anulada ? '-' : dinero(v.saldo)}</td>
                     <td class="num">${dinero(v.ganancia)}</td>
-                    <td><span class="badge ${v.estado}">${anulada ? 'Anulada' : 'Activa'}</span></td>
+                                        <td><span class="badge ${anulada ? 'anulada' : (v.saldo <= 0.005 ? 'pagada' : 'activa')}">${anulada ? 'Anulada' : (v.saldo <= 0.005 ? 'Pagada' : 'Activa')}</span></td>
                     <td class="acciones">
                         <button class="btn-link" data-accion="ver" data-id="${v.id}">Ver</button>
                         <button class="btn-link" data-accion="remito" data-id="${v.id}">Remito</button>
@@ -544,7 +544,7 @@ async function abrirDetalleVenta(id) {
                 <div><span class="etiqueta">Cliente</span>${escaparHtml(v.cliente_nombre)}</div>
                 <div><span class="etiqueta">Fecha</span>${formatearFecha(v.fecha)}</div>
                 <div><span class="etiqueta">Teléfono</span>${escaparHtml(v.cliente_telefono || '-')}</div>
-                <div><span class="etiqueta">Estado</span><span class="badge ${v.estado}">${activa ? 'Activa' : 'Anulada'}</span></div>
+                                <div><span class="etiqueta">Estado</span><span class="badge ${!activa ? 'anulada' : (v.saldo <= 0.005 ? 'pagada' : 'activa')}">${!activa ? 'Anulada' : (v.saldo <= 0.005 ? 'Pagada' : 'Activa')}</span></div>
             </div>
             ${v.observaciones ? `<p class="detalle-obs">${escaparHtml(v.observaciones)}</p>` : ''}
             <div class="tabla-contenedor">

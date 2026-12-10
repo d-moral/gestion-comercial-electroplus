@@ -87,7 +87,7 @@ async function listar(req, res) {
         const limite = Math.min(Math.max(parseInt(req.query.limite, 10) || 10, 1), 100);
         const pagina = Math.max(parseInt(req.query.pagina, 10) || 1, 1);
         const clienteId = parseInt(req.query.cliente_id, 10) || null;
-        const estado = ['activa', 'anulada'].includes(req.query.estado) ? req.query.estado : null;
+        const estado = ['activa', 'pagada', 'anulada'].includes(req.query.estado) ? req.query.estado : null;
         const desde = /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde || '') ? req.query.desde : null;
         const hasta = /^\d{4}-\d{2}-\d{2}$/.test(req.query.hasta || '') ? req.query.hasta : null;
 
