@@ -234,7 +234,8 @@ const estadoVentas = {
     desde: '',
     hasta: '',
     estado: '',
-    lista: []
+    lista: [],
+    editandoId: null
 };
 
 const formatoMoneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
@@ -291,6 +292,7 @@ async function cargarVentas() {
                     <td class="acciones">
                         <button class="btn-link" data-accion="ver" data-id="${v.id}">Ver</button>
                         <button class="btn-link" data-accion="remito" data-id="${v.id}">Remito</button>
+                        ${(anulada || v.total_pagado > 0) ? '' : `<button class="btn-link" data-accion="editar" data-id="${v.id}">Editar</button>`}
                         ${anulada ? '' : `<button class="btn-link peligro" data-accion="anular" data-id="${v.id}">Anular</button>`}
                     </td>
                 </tr>`;
@@ -377,6 +379,8 @@ async function cargarOpcionesClientesVenta(busqueda = '') {
 }
 
 function abrirModalVenta() {
+    estadoVentas.editandoId = null;
+    document.getElementById('modal-venta-titulo').textContent = 'Nueva venta';
     document.getElementById('form-venta').reset();
     document.getElementById('venta-fecha').value = hoyLocal();
     document.getElementById('venta-primer-vencimiento').dataset.manual = 'false';
@@ -395,6 +399,55 @@ function abrirModalVenta() {
 
 function cerrarModalVenta() {
     document.getElementById('modal-venta').classList.add('hidden');
+}
+
+async function abrirEdicionVenta(id) {
+    try {
+        const res = await fetch(`/api/ventas/${id}`);
+        if (!res.ok) throw new Error('No se pudo cargar la venta');
+        const v = await res.json();
+
+        if (v.estado !== 'activa' || v.total_pagado > 0) {
+            alert('Esta venta ya tiene pagos registrados. Anulá los pagos primero para poder editarla.');
+            return;
+        }
+
+        estadoVentas.editandoId = v.id;
+        document.getElementById('modal-venta-titulo').textContent = 'Editar venta';
+        document.getElementById('form-venta').reset();
+
+        document.getElementById('venta-busqueda-cliente').value = '';
+        document.getElementById('venta-cliente').innerHTML =
+            `<option value="${v.cliente_id}">${escaparHtml(v.cliente_nombre)}</option>`;
+        document.getElementById('venta-fecha').value = v.fecha;
+        document.getElementById('venta-observaciones').value = v.observaciones || '';
+        document.getElementById('venta-frecuencia').value = v.frecuencia;
+        document.getElementById('venta-cuotas').value = v.cuotas.length;
+
+        const primer = document.getElementById('venta-primer-vencimiento');
+        primer.value = v.cuotas.length ? v.cuotas[0].vencimiento : v.fecha;
+        primer.dataset.manual = 'true';
+
+        const contenedor = document.getElementById('venta-items');
+        contenedor.innerHTML = '';
+        v.items.forEach(item => {
+            contenedor.insertAdjacentHTML('beforeend', filaItemHtml());
+            const fila = contenedor.lastElementChild;
+            fila.querySelector('.item-descripcion').value = item.descripcion;
+            fila.querySelector('.item-cantidad').value = item.cantidad;
+            fila.querySelector('.item-costo').value = item.precio_costo;
+            fila.querySelector('.item-precio').value = item.precio_cliente;
+        });
+        recalcularTotalesVenta();
+
+        const error = document.getElementById('venta-error');
+        error.classList.add('hidden');
+        error.textContent = '';
+
+        document.getElementById('modal-venta').classList.remove('hidden');
+    } catch (e) {
+        alert('No se pudo abrir la venta para editar');
+    }
 }
 
 function mostrarErrorVenta(mensaje) {
@@ -435,8 +488,9 @@ async function guardarVenta(evento) {
     };
 
     try {
-        const res = await fetch('/api/ventas', {
-            method: 'POST',
+        const editando = estadoVentas.editandoId !== null;
+        const res = await fetch(editando ? `/api/ventas/${estadoVentas.editandoId}` : '/api/ventas', {
+            method: editando ? 'PUT' : 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(cuerpo)
         });
@@ -448,7 +502,8 @@ async function guardarVenta(evento) {
         }
 
         cerrarModalVenta();
-        estadoVentas.pagina = 1;
+        if (!editando) estadoVentas.pagina = 1;
+        estadoVentas.editandoId = null;
         cargarVentas();
     } catch (error) {
         mostrarErrorVenta('Error de conexión con el servidor');
@@ -671,6 +726,7 @@ document.getElementById('tabla-ventas').addEventListener('click', (e) => {
     const id = parseInt(boton.dataset.id, 10);
     if (boton.dataset.accion === 'ver') abrirDetalleVenta(id);
     else if (boton.dataset.accion === 'remito') abrirRemito(id);
+    else if (boton.dataset.accion === 'editar') abrirEdicionVenta(id);
     else if (boton.dataset.accion === 'anular') anularVenta(id);
 });
 

@@ -198,4 +198,63 @@ async function remito(req, res) {
     }
 }
 
-module.exports = { listar, obtenerUna, crear, anular, remito };
+async function actualizar(req, res) {
+    try {
+        const id = idDesdeParams(req);
+        if (!id) return res.status(400).json({ error: 'ID inválido' });
+
+        const clienteId = parseInt(req.body.cliente_id, 10);
+        if (!Number.isInteger(clienteId) || clienteId <= 0) {
+            return res.status(400).json({ error: 'Seleccioná un cliente' });
+        }
+
+        const fecha = textoOpcional(req.body.fecha);
+        if (fecha && !fechaValida(fecha)) {
+            return res.status(400).json({ error: 'La fecha no es válida' });
+        }
+
+        const validacion = validarItems(req.body.items);
+        if (validacion.error) {
+            return res.status(400).json({ error: validacion.error });
+        }
+
+        const plan = validarPlan(req.body);
+        if (plan.error) {
+            return res.status(400).json({ error: plan.error });
+        }
+
+        const resultado = await Venta.actualizar(id, {
+            cliente_id: clienteId,
+            fecha,
+            observaciones: textoOpcional(req.body.observaciones),
+            items: validacion.items,
+            frecuencia: plan.frecuencia,
+            cantidad_cuotas: plan.cantidadCuotas,
+            primer_vencimiento: plan.primerVencimiento
+        });
+
+        if (resultado.error === 'NO_ENCONTRADA') {
+            return res.status(404).json({ error: 'Venta no encontrada' });
+        }
+        if (resultado.error === 'ANULADA') {
+            return res.status(409).json({ error: 'No se puede editar una venta anulada' });
+        }
+        if (resultado.error === 'CON_PAGOS') {
+            return res.status(409).json({ error: 'La venta tiene pagos registrados. Anulá los pagos primero para poder editarla.' });
+        }
+        if (resultado.error === 'CLIENTE') {
+            return res.status(404).json({ error: 'Cliente no encontrado' });
+        }
+
+        const venta = await Venta.obtenerPorId(id);
+        res.json(venta);
+    } catch (error) {
+        if (error.code === '22007' || error.code === '22008') {
+            return res.status(400).json({ error: 'La fecha no es válida' });
+        }
+        console.error(error);
+        res.status(500).json({ error: 'Error al actualizar la venta' });
+    }
+}
+
+module.exports = { listar, obtenerUna, crear, actualizar, anular, remito };
