@@ -107,9 +107,12 @@ class Venta {
             params.push(hasta);
             condiciones.push(`v.fecha <= $${params.length}`);
         }
-        if (estado) {
-            params.push(estado);
-            condiciones.push(`v.estado = $${params.length}`);
+        if (estado === 'anulada') {
+            condiciones.push(`v.estado = 'anulada'`);
+        } else if (estado === 'activa') {
+            condiciones.push(`v.estado = 'activa' AND (v.total_venta - ${PAGADO_SQL}) > 0.005`);
+        } else if (estado === 'pagada') {
+            condiciones.push(`v.estado = 'activa' AND (v.total_venta - ${PAGADO_SQL}) <= 0.005`);
         }
 
         const where = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
@@ -269,6 +272,8 @@ class Venta {
             client.release();
         }
     }
+
+
 
     // Devuelve { id } si se anuló, o { error: 'CON_PAGOS' | 'NO_ENCONTRADA' }
     static async anular(id) {
