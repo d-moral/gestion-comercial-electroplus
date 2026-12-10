@@ -78,6 +78,7 @@ async function cargarClientes() {
                     <td>${escaparHtml(c.dni || '-')}</td>
                     <td>${escaparHtml(c.telefono || '-')}</td>
                     <td>${escaparHtml(c.direccion || '-')}</td>
+                    <td>${escaparHtml(c.notas || '-')}</td>
                     <td><button class="btn-link" data-accion="cuenta" data-id="${c.id}">Ver cuenta</button></td>
                     <td class="acciones">
                         <button class="btn-link" data-accion="editar" data-id="${c.id}">Editar</button>
