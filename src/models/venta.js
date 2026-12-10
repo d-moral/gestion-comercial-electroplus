@@ -273,6 +273,100 @@ class Venta {
         }
     }
 
+    // Devuelve { id } o { error: 'NO_ENCONTRADA' | 'ANULADA' | 'CON_PAGOS' | 'CLIENTE' }
+    static async actualizar(id, { cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento }) {
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+
+            // Bloquea la venta: un pago simultáneo tendría que esperar a que termine la edición
+            const { rows: ventas } = await client.query(
+                'SELECT estado FROM ventas WHERE id = $1 FOR UPDATE',
+                [id]
+            );
+            if (ventas.length === 0) {
+                await client.query('ROLLBACK');
+                return { error: 'NO_ENCONTRADA' };
+            }
+            if (ventas[0].estado !== 'activa') {
+                await client.query('ROLLBACK');
+                return { error: 'ANULADA' };
+            }
+
+            const { rows: pagos } = await client.query(
+                'SELECT 1 FROM pagos WHERE venta_id = $1 AND anulado = FALSE LIMIT 1',
+                [id]
+            );
+            if (pagos.length > 0) {
+                await client.query('ROLLBACK');
+                return { error: 'CON_PAGOS' };
+            }
+
+            const { rows: clientes } = await client.query(
+                'SELECT id FROM clientes WHERE id = $1 AND activo = TRUE',
+                [cliente_id]
+            );
+            if (clientes.length === 0) {
+                await client.query('ROLLBACK');
+                return { error: 'CLIENTE' };
+            }
+
+            const { rows } = await client.query(
+                `UPDATE ventas
+                 SET cliente_id = $2,
+                     fecha = COALESCE($3::date, fecha),
+                     observaciones = $4,
+                     frecuencia = $5,
+                     actualizado_en = NOW()
+                 WHERE id = $1
+                 RETURNING to_char(fecha, 'YYYY-MM-DD') AS fecha`,
+                [id, cliente_id, fecha, observaciones, frecuencia]
+            );
+            const fechaVenta = rows[0].fecha;
+
+            await client.query('DELETE FROM venta_items WHERE venta_id = $1', [id]);
+            for (const item of items) {
+                await client.query(
+                    `INSERT INTO venta_items (venta_id, descripcion, cantidad, precio_costo, precio_cliente)
+                     VALUES ($1, $2, $3, $4, $5)`,
+                    [id, item.descripcion, item.cantidad, item.precio_costo, item.precio_cliente]
+                );
+            }
+
+            const { rows: totales } = await client.query(
+                `UPDATE ventas
+                 SET total_costo = (SELECT COALESCE(SUM(cantidad * precio_costo), 0) FROM venta_items WHERE venta_id = $1),
+                     total_venta = (SELECT COALESCE(SUM(cantidad * precio_cliente), 0) FROM venta_items WHERE venta_id = $1)
+                 WHERE id = $1
+                 RETURNING (total_venta * 100)::BIGINT AS total_centavos`,
+                [id]
+            );
+
+            await client.query('DELETE FROM cuotas WHERE venta_id = $1', [id]);
+            const cuotas = generarCuotas(
+                Number(totales[0].total_centavos),
+                cantidad_cuotas,
+                frecuencia,
+                primer_vencimiento || fechaVenta
+            );
+            for (const cuota of cuotas) {
+                await client.query(
+                    `INSERT INTO cuotas (venta_id, numero, vencimiento, monto)
+                     VALUES ($1, $2, $3, $4)`,
+                    [id, cuota.numero, cuota.vencimiento, cuota.monto]
+                );
+            }
+
+            await client.query('COMMIT');
+            return { id };
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
+
 
 
     // Devuelve { id } si se anuló, o { error: 'CON_PAGOS' | 'NO_ENCONTRADA' }
