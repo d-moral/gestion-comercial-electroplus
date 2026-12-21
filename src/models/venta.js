@@ -17,6 +17,7 @@ const COLUMNAS_VENTA = `
     v.estado,
     v.frecuencia,
     v.dias_fijos,
+    v.anticipo::FLOAT AS anticipo,
     (SELECT COUNT(*) FROM cuotas q WHERE q.venta_id = v.id)::INT AS cantidad_cuotas,
     ${PAGADO_SQL}::FLOAT AS total_pagado,
     (CASE WHEN v.estado = 'anulada' THEN 0 ELSE v.total_venta - ${PAGADO_SQL} END)::FLOAT AS saldo
@@ -83,18 +84,32 @@ function fechasFijas(desde, frecuencia, dias, cantidad) {
     return fechas;
 }
 
-// Divide el total en cuotas iguales; los centavos que sobran van a la última
-function generarCuotas(totalCentavos, cantidad, frecuencia, primerVencimiento, diasFijos) {
+// Divide el total en cuotas iguales; los centavos que sobran van a la última.
+// Con anticipo: la cuota 1 es el anticipo (vence el día de la venta) y el resto se reparte en las demás.
+function generarCuotas(totalCentavos, cantidad, frecuencia, primerVencimiento, diasFijos, anticipo, fechaAnticipo) {
+    const anticipoCentavos = anticipo ? Math.round(Number(anticipo) * 100) : 0;
+    if (anticipoCentavos > 0 && anticipoCentavos >= totalCentavos) {
+        const error = new Error('El anticipo debe ser menor al total de la venta');
+        error.esValidacion = true;
+        throw error;
+    }
+
+    const restantes = anticipoCentavos > 0 ? cantidad - 1 : cantidad;
+    const totalRestante = totalCentavos - anticipoCentavos;
     const fechas = diasFijos
-        ? fechasFijas(primerVencimiento, frecuencia, diasFijos.split(',').map(Number), cantidad)
+        ? fechasFijas(primerVencimiento, frecuencia, diasFijos.split(',').map(Number), restantes)
         : null;
-    const base = Math.floor(totalCentavos / cantidad);
-    const resto = totalCentavos - base * cantidad;
+    const base = Math.floor(totalRestante / restantes);
+    const resto = totalRestante - base * restantes;
+
     const cuotas = [];
-    for (let i = 0; i < cantidad; i++) {
-        const centavos = i === cantidad - 1 ? base + resto : base;
+    if (anticipoCentavos > 0) {
+        cuotas.push({ numero: 1, vencimiento: fechaAnticipo, monto: (anticipoCentavos / 100).toFixed(2) });
+    }
+    for (let i = 0; i < restantes; i++) {
+        const centavos = i === restantes - 1 ? base + resto : base;
         cuotas.push({
-            numero: i + 1,
+            numero: cuotas.length + 1,
             vencimiento: fechas ? fechas[i] : fechaDeCuota(primerVencimiento, frecuencia, i),
             monto: (centavos / 100).toFixed(2)
         });
@@ -248,7 +263,7 @@ class Venta {
     }
 
     // Devuelve el id de la venta creada, o null si el cliente no existe / está eliminado.
-    static async crear({ cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos }) {
+    static async crear({ cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos, anticipo }) {
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -263,10 +278,10 @@ class Venta {
             }
 
             const { rows } = await client.query(
-                `INSERT INTO ventas (cliente_id, fecha, observaciones, frecuencia, dias_fijos)
-                 VALUES ($1, COALESCE($2::date, ${HOY_SQL}), $3, $4, $5)
+                `INSERT INTO ventas (cliente_id, fecha, observaciones, frecuencia, dias_fijos, anticipo)
+                 VALUES ($1, COALESCE($2::date, ${HOY_SQL}), $3, $4, $5, $6)
                  RETURNING id, to_char(fecha, 'YYYY-MM-DD') AS fecha`,
-                [cliente_id, fecha, observaciones, frecuencia, dias_fijos]
+                [cliente_id, fecha, observaciones, frecuencia, dias_fijos, anticipo]
             );
             const ventaId = rows[0].id;
             const fechaVenta = rows[0].fecha;
@@ -293,7 +308,9 @@ class Venta {
                 cantidad_cuotas,
                 frecuencia,
                 primer_vencimiento || fechaVenta,
-                dias_fijos
+                dias_fijos,
+                anticipo,
+                fechaVenta
             );
             for (const cuota of cuotas) {
                 await client.query(
@@ -314,7 +331,7 @@ class Venta {
     }
 
     // Devuelve { id } o { error: 'NO_ENCONTRADA' | 'ANULADA' | 'CON_PAGOS' | 'CLIENTE' }
-    static async actualizar(id, { cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos }) {
+    static async actualizar(id, { cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos, anticipo }) {
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -358,10 +375,11 @@ class Venta {
                      observaciones = $4,
                      frecuencia = $5,
                      dias_fijos = $6,
+                     anticipo = $7,
                      actualizado_en = NOW()
                  WHERE id = $1
                  RETURNING to_char(fecha, 'YYYY-MM-DD') AS fecha`,
-                [id, cliente_id, fecha, observaciones, frecuencia, dias_fijos]
+                [id, cliente_id, fecha, observaciones, frecuencia, dias_fijos, anticipo]
             );
             const fechaVenta = rows[0].fecha;
 
@@ -389,7 +407,9 @@ class Venta {
                 cantidad_cuotas,
                 frecuencia,
                 primer_vencimiento || fechaVenta,
-                dias_fijos
+                dias_fijos,
+                anticipo,
+                fechaVenta
             );
             for (const cuota of cuotas) {
                 await client.query(

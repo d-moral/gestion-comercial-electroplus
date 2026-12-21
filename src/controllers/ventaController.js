@@ -106,7 +106,19 @@ function validarPlan(body) {
     const diasFijos = validarDiasFijos(frecuencia, body.dias_fijos);
     if (diasFijos.error) return { error: diasFijos.error };
 
-    return { frecuencia, cantidadCuotas, primerVencimiento, diasFijos: diasFijos.valor };
+    let anticipo = null;
+    if (!esVacio(body.anticipo)) {
+        anticipo = Number(body.anticipo);
+        if (!Number.isFinite(anticipo) || anticipo < 0) {
+            return { error: 'El anticipo debe ser un monto válido' };
+        }
+        anticipo = anticipo > 0 ? Math.round(anticipo * 100) / 100 : null;
+        if (anticipo && cantidadCuotas < 2) {
+            return { error: 'Con anticipo necesitás al menos 2 cuotas (el anticipo cuenta como la primera)' };
+        }
+    }
+
+    return { frecuencia, cantidadCuotas, primerVencimiento, diasFijos: diasFijos.valor, anticipo };
 }
 
 async function listar(req, res) {
@@ -170,7 +182,8 @@ async function crear(req, res) {
             frecuencia: plan.frecuencia,
             cantidad_cuotas: plan.cantidadCuotas,
             primer_vencimiento: plan.primerVencimiento,
-            dias_fijos: plan.diasFijos
+            dias_fijos: plan.diasFijos,
+            anticipo: plan.anticipo
         });
 
         if (!ventaId) {
@@ -183,6 +196,7 @@ async function crear(req, res) {
         if (error.code === '22007' || error.code === '22008') {
             return res.status(400).json({ error: 'La fecha no es válida' });
         }
+        if (error.esValidacion) return res.status(400).json({ error: error.message });
         console.error(error);
         res.status(500).json({ error: 'Error al crear la venta' });
     }
@@ -259,7 +273,8 @@ async function actualizar(req, res) {
             frecuencia: plan.frecuencia,
             cantidad_cuotas: plan.cantidadCuotas,
             primer_vencimiento: plan.primerVencimiento,
-            dias_fijos: plan.diasFijos
+            dias_fijos: plan.diasFijos,
+            anticipo: plan.anticipo
         });
 
         if (resultado.error === 'NO_ENCONTRADA') {
@@ -281,6 +296,7 @@ async function actualizar(req, res) {
         if (error.code === '22007' || error.code === '22008') {
             return res.status(400).json({ error: 'La fecha no es válida' });
         }
+        if (error.esValidacion) return res.status(400).json({ error: error.message });
         console.error(error);
         res.status(500).json({ error: 'Error al actualizar la venta' });
     }
