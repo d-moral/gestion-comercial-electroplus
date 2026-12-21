@@ -385,6 +385,8 @@ function abrirModalVenta() {
     document.getElementById('venta-fecha').value = hoyLocal();
     document.getElementById('venta-primer-vencimiento').dataset.manual = 'false';
     sugerirPrimerVencimiento();
+    actualizarCamposDiasFijos();
+    actualizarVistaFechas();
     document.getElementById('venta-items').innerHTML = '';
     agregarItemVenta();
     recalcularTotalesVenta();
@@ -427,6 +429,7 @@ async function abrirEdicionVenta(id) {
         const primer = document.getElementById('venta-primer-vencimiento');
         primer.value = v.cuotas.length ? v.cuotas[0].vencimiento : v.fecha;
         primer.dataset.manual = 'true';
+        cargarDiasFijosEnFormulario(v.frecuencia, v.dias_fijos);
 
         const contenedor = document.getElementById('venta-items');
         contenedor.innerHTML = '';
@@ -484,6 +487,7 @@ async function guardarVenta(evento) {
         frecuencia: document.getElementById('venta-frecuencia').value,
         cantidad_cuotas: document.getElementById('venta-cuotas').value,
         primer_vencimiento: document.getElementById('venta-primer-vencimiento').value,
+        dias_fijos: diasFijosDelFormulario(),
         items
     };
 
@@ -777,6 +781,97 @@ function sumarMesesIso(iso, meses) {
     return destino.toISOString().slice(0, 10);
 }
 
+function diaDeSemanaIso(iso) {
+    const [a, m, d] = iso.split('-').map(Number);
+    return ((new Date(Date.UTC(a, m - 1, d)).getUTCDay() + 6) % 7) + 1; // 1 = lunes ... 7 = domingo
+}
+
+function fechaDelMesIso(anio, mes, dia) {
+    const ultimo = new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(anio, mes, Math.min(dia, ultimo))).toISOString().slice(0, 10);
+}
+
+// Misma lógica que el servidor: vencimientos en días fijos a partir de 'desde' (inclusive)
+function fechasFijasIso(desde, frecuencia, dias, cantidad) {
+    const fechas = [];
+    if (frecuencia === 'semanal') {
+        let f = desde;
+        while (diaDeSemanaIso(f) !== dias[0]) f = sumarDiasIso(f, 1);
+        for (let i = 0; i < cantidad; i++) fechas.push(sumarDiasIso(f, 7 * i));
+        return fechas;
+    }
+    const [a, m] = desde.split('-').map(Number);
+    let anio = a;
+    let mes = m - 1;
+    while (fechas.length < cantidad) {
+        for (const dia of dias) {
+            const f = fechaDelMesIso(anio, mes, dia);
+            if (f >= desde && !fechas.includes(f) && fechas.length < cantidad) fechas.push(f);
+        }
+        mes++;
+        if (mes > 11) { mes = 0; anio++; }
+    }
+    return fechas;
+}
+
+// Devuelve "5" (semanal), "10" (mensual), "1,20" (quincenal) o '' si no usa días fijos
+function diasFijosDelFormulario() {
+    if (!document.getElementById('venta-dias-fijos-activar').checked) return '';
+    const frecuencia = document.getElementById('venta-frecuencia').value;
+    if (frecuencia === 'semanal') return document.getElementById('venta-dia-semana').value;
+    const dia1 = document.getElementById('venta-dia-mes-1').value;
+    if (frecuencia === 'mensual') return dia1;
+    return `${dia1},${document.getElementById('venta-dia-mes-2').value}`;
+}
+
+function actualizarCamposDiasFijos() {
+    const activo = document.getElementById('venta-dias-fijos-activar').checked;
+    const frecuencia = document.getElementById('venta-frecuencia').value;
+    document.getElementById('venta-dias-fijos').classList.toggle('hidden', !activo);
+    document.getElementById('dias-fijos-semana').classList.toggle('hidden', frecuencia !== 'semanal');
+    document.getElementById('dias-fijos-mes-1').classList.toggle('hidden', frecuencia === 'semanal');
+    document.getElementById('dias-fijos-mes-2').classList.toggle('hidden', frecuencia !== 'quincenal');
+    document.getElementById('txt-dia-mes-1').textContent =
+        frecuencia === 'quincenal' ? 'Primer día del mes' : 'Día del mes';
+}
+
+function actualizarVistaFechas() {
+    const vista = document.getElementById('venta-vista-fechas');
+    const frecuencia = document.getElementById('venta-frecuencia').value;
+    const texto = diasFijosDelFormulario();
+    const desde = document.getElementById('venta-primer-vencimiento').value;
+    const cantidad = Math.min(parseInt(document.getElementById('venta-cuotas').value, 10) || 1, 60);
+
+    const dias = texto ? texto.split(',').map(Number) : [];
+    const esperados = frecuencia === 'quincenal' ? 2 : 1;
+    const maximo = frecuencia === 'semanal' ? 7 : 31;
+    const completo = dias.length === esperados
+        && dias.every(d => Number.isInteger(d) && d >= 1 && d <= maximo)
+        && new Set(dias).size === dias.length;
+
+    if (!texto || !desde || !completo) {
+        vista.textContent = '';
+        return;
+    }
+    const fechas = fechasFijasIso(desde, frecuencia, dias.sort((a, b) => a - b), cantidad);
+    vista.textContent = `Vencimientos: ${fechas.slice(0, 6).map(formatearFecha).join(' · ')}${fechas.length > 6 ? ' …' : ''}`;
+}
+
+function cargarDiasFijosEnFormulario(frecuencia, diasFijos) {
+    document.getElementById('venta-dias-fijos-activar').checked = !!diasFijos;
+    if (diasFijos) {
+        const dias = diasFijos.split(',');
+        if (frecuencia === 'semanal') {
+            document.getElementById('venta-dia-semana').value = dias[0];
+        } else {
+            document.getElementById('venta-dia-mes-1').value = dias[0];
+            document.getElementById('venta-dia-mes-2').value = dias[1] || '';
+        }
+    }
+    actualizarCamposDiasFijos();
+    actualizarVistaFechas();
+}
+
 // Propone el primer vencimiento un período después de la venta (si no lo tocaste a mano)
 function sugerirPrimerVencimiento() {
     const campo = document.getElementById('venta-primer-vencimiento');
@@ -784,6 +879,12 @@ function sugerirPrimerVencimiento() {
 
     const fecha = document.getElementById('venta-fecha').value || hoyLocal();
     const frecuencia = document.getElementById('venta-frecuencia').value;
+
+    // Con días fijos: busca el primer día que coincida desde el día siguiente a la venta
+    if (document.getElementById('venta-dias-fijos-activar').checked) {
+        campo.value = sumarDiasIso(fecha, 1);
+        return;
+    }
 
     if (frecuencia === 'semanal') campo.value = sumarDiasIso(fecha, 7);
     else if (frecuencia === 'quincenal') campo.value = sumarDiasIso(fecha, 15);
@@ -844,14 +945,31 @@ async function anularPago(id) {
 }
 
 // Eventos del plan de pago (modal de nueva venta)
-document.getElementById('venta-fecha').addEventListener('change', sugerirPrimerVencimiento);
+document.getElementById('venta-fecha').addEventListener('change', () => {
+    sugerirPrimerVencimiento();
+    actualizarVistaFechas();
+});
 document.getElementById('venta-frecuencia').addEventListener('change', () => {
+    actualizarCamposDiasFijos();
     sugerirPrimerVencimiento();
     recalcularTotalesVenta();
+    actualizarVistaFechas();
 });
-document.getElementById('venta-cuotas').addEventListener('input', recalcularTotalesVenta);
+document.getElementById('venta-cuotas').addEventListener('input', () => {
+    recalcularTotalesVenta();
+    actualizarVistaFechas();
+});
 document.getElementById('venta-primer-vencimiento').addEventListener('input', (e) => {
     e.target.dataset.manual = 'true';
+    actualizarVistaFechas();
+});
+document.getElementById('venta-dias-fijos-activar').addEventListener('change', () => {
+    actualizarCamposDiasFijos();
+    sugerirPrimerVencimiento();
+    actualizarVistaFechas();
+});
+['venta-dia-semana', 'venta-dia-mes-1', 'venta-dia-mes-2'].forEach(id => {
+    document.getElementById(id).addEventListener('input', actualizarVistaFechas);
 });
 
 // Eventos del detalle de venta (pagos)

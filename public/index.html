@@ -334,6 +334,29 @@
                     <input type="date" id="venta-primer-vencimiento" class="input" required>
                 </label>
             </div>
+            <label class="check-dias-fijos">
+                <input type="checkbox" id="venta-dias-fijos-activar"> Usar días fijos de vencimiento
+            </label>
+            <div id="venta-dias-fijos" class="fila-plan hidden">
+                <label id="dias-fijos-semana">Día de la semana
+                    <select id="venta-dia-semana" class="input">
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6">Sábado</option>
+                        <option value="7">Domingo</option>
+                    </select>
+                </label>
+                <label id="dias-fijos-mes-1"><span id="txt-dia-mes-1">Día del mes</span>
+                    <input type="number" id="venta-dia-mes-1" class="input" min="1" max="31" step="1">
+                </label>
+                <label id="dias-fijos-mes-2">Segundo día del mes
+                    <input type="number" id="venta-dia-mes-2" class="input" min="1" max="31" step="1">
+                </label>
+            </div>
+            <p id="venta-vista-fechas" class="vista-cuotas"></p>
             <p id="venta-vista-cuotas" class="vista-cuotas"></p>
             <div class="venta-totales">
                 <div><span class="etiqueta">Total vendido</span><strong id="venta-total-venta">$ 0,00</strong></div>

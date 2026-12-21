@@ -16,6 +16,7 @@ const COLUMNAS_VENTA = `
     (v.total_venta - v.total_costo)::FLOAT AS ganancia,
     v.estado,
     v.frecuencia,
+    v.dias_fijos,
     (SELECT COUNT(*) FROM cuotas q WHERE q.venta_id = v.id)::INT AS cantidad_cuotas,
     ${PAGADO_SQL}::FLOAT AS total_pagado,
     (CASE WHEN v.estado = 'anulada' THEN 0 ELSE v.total_venta - ${PAGADO_SQL} END)::FLOAT AS saldo
@@ -47,8 +48,46 @@ function fechaDeCuota(primerVencimiento, frecuencia, indice) {
     return sumarMeses(primerVencimiento, indice);
 }
 
+function diaDeSemana(iso) {
+    const [a, m, d] = iso.split('-').map(Number);
+    return ((new Date(Date.UTC(a, m - 1, d)).getUTCDay() + 6) % 7) + 1; // 1 = lunes ... 7 = domingo
+}
+
+// Si el mes no tiene ese día (ej. 31 en abril), usa el último día del mes
+function fechaDelMes(anio, mes, dia) {
+    const ultimo = new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(anio, mes, Math.min(dia, ultimo))).toISOString().slice(0, 10);
+}
+
+// Vencimientos en días fijos, a partir de 'desde' (inclusive).
+// semanal: dias = [díaDeLaSemana] | mensual: [díaDelMes] | quincenal: [díaDelMes, díaDelMes]
+function fechasFijas(desde, frecuencia, dias, cantidad) {
+    const fechas = [];
+    if (frecuencia === 'semanal') {
+        let f = desde;
+        while (diaDeSemana(f) !== dias[0]) f = sumarDias(f, 1);
+        for (let i = 0; i < cantidad; i++) fechas.push(sumarDias(f, 7 * i));
+        return fechas;
+    }
+    const [a, m] = desde.split('-').map(Number);
+    let anio = a;
+    let mes = m - 1;
+    while (fechas.length < cantidad) {
+        for (const dia of dias) {
+            const f = fechaDelMes(anio, mes, dia);
+            if (f >= desde && !fechas.includes(f) && fechas.length < cantidad) fechas.push(f);
+        }
+        mes++;
+        if (mes > 11) { mes = 0; anio++; }
+    }
+    return fechas;
+}
+
 // Divide el total en cuotas iguales; los centavos que sobran van a la última
-function generarCuotas(totalCentavos, cantidad, frecuencia, primerVencimiento) {
+function generarCuotas(totalCentavos, cantidad, frecuencia, primerVencimiento, diasFijos) {
+    const fechas = diasFijos
+        ? fechasFijas(primerVencimiento, frecuencia, diasFijos.split(',').map(Number), cantidad)
+        : null;
     const base = Math.floor(totalCentavos / cantidad);
     const resto = totalCentavos - base * cantidad;
     const cuotas = [];
@@ -56,7 +95,7 @@ function generarCuotas(totalCentavos, cantidad, frecuencia, primerVencimiento) {
         const centavos = i === cantidad - 1 ? base + resto : base;
         cuotas.push({
             numero: i + 1,
-            vencimiento: fechaDeCuota(primerVencimiento, frecuencia, i),
+            vencimiento: fechas ? fechas[i] : fechaDeCuota(primerVencimiento, frecuencia, i),
             monto: (centavos / 100).toFixed(2)
         });
     }
@@ -209,7 +248,7 @@ class Venta {
     }
 
     // Devuelve el id de la venta creada, o null si el cliente no existe / está eliminado.
-    static async crear({ cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento }) {
+    static async crear({ cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos }) {
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -224,10 +263,10 @@ class Venta {
             }
 
             const { rows } = await client.query(
-                `INSERT INTO ventas (cliente_id, fecha, observaciones, frecuencia)
-                 VALUES ($1, COALESCE($2::date, ${HOY_SQL}), $3, $4)
+                `INSERT INTO ventas (cliente_id, fecha, observaciones, frecuencia, dias_fijos)
+                 VALUES ($1, COALESCE($2::date, ${HOY_SQL}), $3, $4, $5)
                  RETURNING id, to_char(fecha, 'YYYY-MM-DD') AS fecha`,
-                [cliente_id, fecha, observaciones, frecuencia]
+                [cliente_id, fecha, observaciones, frecuencia, dias_fijos]
             );
             const ventaId = rows[0].id;
             const fechaVenta = rows[0].fecha;
@@ -253,7 +292,8 @@ class Venta {
                 Number(totales[0].total_centavos),
                 cantidad_cuotas,
                 frecuencia,
-                primer_vencimiento || fechaVenta
+                primer_vencimiento || fechaVenta,
+                dias_fijos
             );
             for (const cuota of cuotas) {
                 await client.query(
@@ -274,7 +314,7 @@ class Venta {
     }
 
     // Devuelve { id } o { error: 'NO_ENCONTRADA' | 'ANULADA' | 'CON_PAGOS' | 'CLIENTE' }
-    static async actualizar(id, { cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento }) {
+    static async actualizar(id, { cliente_id, fecha, observaciones, items, frecuencia, cantidad_cuotas, primer_vencimiento, dias_fijos }) {
         const client = await pool.connect();
         try {
             await client.query('BEGIN');
@@ -317,10 +357,11 @@ class Venta {
                      fecha = COALESCE($3::date, fecha),
                      observaciones = $4,
                      frecuencia = $5,
+                     dias_fijos = $6,
                      actualizado_en = NOW()
                  WHERE id = $1
                  RETURNING to_char(fecha, 'YYYY-MM-DD') AS fecha`,
-                [id, cliente_id, fecha, observaciones, frecuencia]
+                [id, cliente_id, fecha, observaciones, frecuencia, dias_fijos]
             );
             const fechaVenta = rows[0].fecha;
 
@@ -347,7 +388,8 @@ class Venta {
                 Number(totales[0].total_centavos),
                 cantidad_cuotas,
                 frecuencia,
-                primer_vencimiento || fechaVenta
+                primer_vencimiento || fechaVenta,
+                dias_fijos
             );
             for (const cuota of cuotas) {
                 await client.query(

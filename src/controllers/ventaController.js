@@ -63,6 +63,30 @@ function fechaValida(iso) {
     return !isNaN(fecha) && fecha.toISOString().slice(0, 10) === iso;
 }
 
+// Días fijos: semanal = día de la semana (1 lunes ... 7 domingo), mensual = un día del mes, quincenal = dos días del mes
+function validarDiasFijos(frecuencia, valor) {
+    const texto = textoOpcional(valor);
+    if (!texto) return { valor: null };
+
+    const dias = texto.split(',').map(d => Number(d.trim()));
+    if (dias.some(d => !Number.isInteger(d))) return { error: 'Los días fijos no son válidos' };
+
+    if (frecuencia === 'semanal') {
+        if (dias.length !== 1 || dias[0] < 1 || dias[0] > 7) return { error: 'Elegí un día de la semana' };
+    } else {
+        const esperados = frecuencia === 'quincenal' ? 2 : 1;
+        if (dias.length !== esperados || dias.some(d => d < 1 || d > 31)) {
+            return {
+                error: frecuencia === 'quincenal'
+                    ? 'Ingresá los dos días del mes (entre 1 y 31)'
+                    : 'Ingresá el día del mes (entre 1 y 31)'
+            };
+        }
+        if (new Set(dias).size !== dias.length) return { error: 'Los dos días del mes deben ser distintos' };
+    }
+    return { valor: [...dias].sort((a, b) => a - b).join(',') };
+}
+
 function validarPlan(body) {
     const frecuencia = textoOpcional(body.frecuencia) || 'mensual';
     if (!FRECUENCIAS.includes(frecuencia)) {
@@ -79,7 +103,10 @@ function validarPlan(body) {
         return { error: 'La fecha del primer vencimiento no es válida' };
     }
 
-    return { frecuencia, cantidadCuotas, primerVencimiento };
+    const diasFijos = validarDiasFijos(frecuencia, body.dias_fijos);
+    if (diasFijos.error) return { error: diasFijos.error };
+
+    return { frecuencia, cantidadCuotas, primerVencimiento, diasFijos: diasFijos.valor };
 }
 
 async function listar(req, res) {
@@ -142,7 +169,8 @@ async function crear(req, res) {
             items: validacion.items,
             frecuencia: plan.frecuencia,
             cantidad_cuotas: plan.cantidadCuotas,
-            primer_vencimiento: plan.primerVencimiento
+            primer_vencimiento: plan.primerVencimiento,
+            dias_fijos: plan.diasFijos
         });
 
         if (!ventaId) {
