@@ -258,7 +258,8 @@ async function actualizar(req, res) {
             items: validacion.items,
             frecuencia: plan.frecuencia,
             cantidad_cuotas: plan.cantidadCuotas,
-            primer_vencimiento: plan.primerVencimiento
+            primer_vencimiento: plan.primerVencimiento,
+            dias_fijos: plan.diasFijos
         });
 
         if (resultado.error === 'NO_ENCONTRADA') {
