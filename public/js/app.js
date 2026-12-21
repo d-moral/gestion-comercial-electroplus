@@ -349,15 +349,26 @@ function recalcularTotalesVenta() {
         vista.textContent = '';
         return;
     }
+    const anticipoCent = Math.round((parseFloat(document.getElementById('venta-anticipo').value) || 0) * 100);
+    if (anticipoCent > 0) {
+        if (cuotas < 2) {
+            vista.textContent = 'Con anticipo necesitás al menos 2 cuotas (el anticipo cuenta como la primera)';
+        } else if (anticipoCent >= totalCent) {
+            vista.textContent = 'El anticipo tiene que ser menor al total';
+        } else {
+            vista.textContent = `Anticipo de ${dinero(anticipoCent / 100)} + ${descripcionCuotas(totalCent - anticipoCent, cuotas - 1)}`;
+        }
+        return;
+    }
+    vista.textContent = descripcionCuotas(totalCent, cuotas);
+}
+
+function descripcionCuotas(totalCent, cuotas) {
     const base = Math.floor(totalCent / cuotas);
     const ultima = base + (totalCent - base * cuotas);
-    if (cuotas === 1) {
-        vista.textContent = `1 cuota de ${dinero(totalCent / 100)}`;
-    } else if (ultima === base) {
-        vista.textContent = `${cuotas} cuotas de ${dinero(base / 100)}`;
-    } else {
-        vista.textContent = `${cuotas - 1} cuotas de ${dinero(base / 100)} y una última de ${dinero(ultima / 100)}`;
-    }
+    if (cuotas === 1) return `1 cuota de ${dinero(totalCent / 100)}`;
+    if (ultima === base) return `${cuotas} cuotas de ${dinero(base / 100)}`;
+    return `${cuotas - 1} cuotas de ${dinero(base / 100)} y una última de ${dinero(ultima / 100)}`;
 }
 
 async function cargarOpcionesClientesVenta(busqueda = '') {
@@ -427,7 +438,9 @@ async function abrirEdicionVenta(id) {
         document.getElementById('venta-cuotas').value = v.cuotas.length;
 
         const primer = document.getElementById('venta-primer-vencimiento');
-        primer.value = v.cuotas.length ? v.cuotas[0].vencimiento : v.fecha;
+        document.getElementById('venta-anticipo').value = v.anticipo || '';
+        // Con anticipo, la cuota 1 es el anticipo: el primer vencimiento es el de la cuota 2
+        primer.value = v.cuotas.length ? v.cuotas[v.anticipo ? 1 : 0].vencimiento : v.fecha;
         primer.dataset.manual = 'true';
         cargarDiasFijosEnFormulario(v.frecuencia, v.dias_fijos);
 
@@ -488,6 +501,7 @@ async function guardarVenta(evento) {
         cantidad_cuotas: document.getElementById('venta-cuotas').value,
         primer_vencimiento: document.getElementById('venta-primer-vencimiento').value,
         dias_fijos: diasFijosDelFormulario(),
+        anticipo: document.getElementById('venta-anticipo').value,
         items
     };
 
@@ -840,7 +854,8 @@ function actualizarVistaFechas() {
     const frecuencia = document.getElementById('venta-frecuencia').value;
     const texto = diasFijosDelFormulario();
     const desde = document.getElementById('venta-primer-vencimiento').value;
-    const cantidad = Math.min(parseInt(document.getElementById('venta-cuotas').value, 10) || 1, 60);
+    const conAnticipo = (parseFloat(document.getElementById('venta-anticipo').value) || 0) > 0;
+    const cantidad = Math.min(parseInt(document.getElementById('venta-cuotas').value, 10) || 1, 60) - (conAnticipo ? 1 : 0);
 
     const dias = texto ? texto.split(',').map(Number) : [];
     const esperados = frecuencia === 'quincenal' ? 2 : 1;
@@ -849,7 +864,7 @@ function actualizarVistaFechas() {
         && dias.every(d => Number.isInteger(d) && d >= 1 && d <= maximo)
         && new Set(dias).size === dias.length;
 
-    if (!texto || !desde || !completo) {
+    if (!texto || !desde || !completo || cantidad < 1) {
         vista.textContent = '';
         return;
     }
@@ -966,6 +981,10 @@ document.getElementById('venta-primer-vencimiento').addEventListener('input', (e
 document.getElementById('venta-dias-fijos-activar').addEventListener('change', () => {
     actualizarCamposDiasFijos();
     sugerirPrimerVencimiento();
+    actualizarVistaFechas();
+});
+document.getElementById('venta-anticipo').addEventListener('input', () => {
+    recalcularTotalesVenta();
     actualizarVistaFechas();
 });
 ['venta-dia-semana', 'venta-dia-mes-1', 'venta-dia-mes-2'].forEach(id => {

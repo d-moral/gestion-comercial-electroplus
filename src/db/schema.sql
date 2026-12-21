@@ -116,3 +116,4 @@ CREATE INDEX IF NOT EXISTS idx_compras_proveedor ON compras(proveedor_id);
 CREATE INDEX IF NOT EXISTS idx_compras_fecha ON compras(fecha);
 
 ALTER TABLE ventas ADD COLUMN IF NOT EXISTS dias_fijos VARCHAR(20);
+ALTER TABLE ventas ADD COLUMN IF NOT EXISTS anticipo NUMERIC(12,2);
