@@ -4,9 +4,13 @@ function sumar(cuotas) {
     return cuotas.reduce((acc, c) => acc + Math.round(c.saldo * 100), 0) / 100;
 }
 
+function tipoPedido(req) {
+    return req.query.tipo === 'prestamo' ? 'prestamo' : 'venta';
+}
+
 async function agenda(req, res) {
     try {
-        const filas = await Cobro.agenda();
+        const filas = await Cobro.agenda(tipoPedido(req));
 
         const atrasadas = filas.filter(f => f.dias > 0)
             .map(f => ({ ...f, dias_atraso: f.dias }))
@@ -28,7 +32,7 @@ async function agenda(req, res) {
 
 async function deudores(req, res) {
     try {
-        const clientes = await Cobro.deudores();
+        const clientes = await Cobro.deudores(tipoPedido(req));
         res.json({
             clientes,
             total_deuda: clientes.reduce((acc, c) => acc + Math.round(c.deuda * 100), 0) / 100,

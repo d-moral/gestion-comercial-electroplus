@@ -117,3 +117,40 @@ CREATE INDEX IF NOT EXISTS idx_compras_fecha ON compras(fecha);
 
 ALTER TABLE ventas ADD COLUMN IF NOT EXISTS dias_fijos VARCHAR(20);
 ALTER TABLE ventas ADD COLUMN IF NOT EXISTS anticipo NUMERIC(12,2);
+
+CREATE TABLE IF NOT EXISTS prestamos (
+                                         id SERIAL PRIMARY KEY,
+                                         cliente_id INTEGER NOT NULL REFERENCES clientes(id),
+    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    monto NUMERIC(12,2) NOT NULL CHECK (monto > 0),
+    porcentaje NUMERIC(6,2) NOT NULL CHECK (porcentaje >= 0),
+    total NUMERIC(12,2) NOT NULL,
+    frecuencia VARCHAR(20) NOT NULL CHECK (frecuencia IN ('semanal', 'quincenal', 'mensual')),
+    dias_fijos VARCHAR(20),
+    observaciones TEXT,
+    estado VARCHAR(20) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'anulado')),
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+CREATE TABLE IF NOT EXISTS prestamo_cuotas (
+                                               id SERIAL PRIMARY KEY,
+                                               prestamo_id INTEGER NOT NULL REFERENCES prestamos(id) ON DELETE CASCADE,
+    numero INTEGER NOT NULL CHECK (numero > 0),
+    vencimiento DATE NOT NULL,
+    monto NUMERIC(12,2) NOT NULL CHECK (monto >= 0),
+    UNIQUE (prestamo_id, numero)
+    );
+
+CREATE TABLE IF NOT EXISTS prestamo_pagos (
+                                              id SERIAL PRIMARY KEY,
+                                              prestamo_id INTEGER NOT NULL REFERENCES prestamos(id),
+    monto NUMERIC(12,2) NOT NULL CHECK (monto > 0),
+    fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+    metodo VARCHAR(30) NOT NULL DEFAULT 'efectivo',
+    observaciones TEXT,
+    anulado BOOLEAN NOT NULL DEFAULT FALSE,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+CREATE INDEX IF NOT EXISTS idx_prestamos_cliente ON prestamos(cliente_id);
+CREATE INDEX IF NOT EXISTS idx_prestamo_pagos_prestamo ON prestamo_pagos(prestamo_id);

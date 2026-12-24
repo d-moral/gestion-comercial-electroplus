@@ -11,6 +11,7 @@ const proveedoresRouter = require('./routes/proveedores');
 const comprasRouter = require('./routes/compras');
 const backupsRouter = require('./routes/backups');
 const cuentasRouter = require('./routes/cuentas');
+const prestamosRouter = require('./routes/prestamos');
 const { iniciarBackupsAutomaticos } = require('./backup/backup');
 const { aplicarEsquemaAlArrancar } = require('./db/esquema');
 
@@ -38,6 +39,7 @@ app.use('/api/proveedores', proveedoresRouter);
 app.use('/api/compras', comprasRouter);
 app.use('/api/backups', backupsRouter);
 app.use('/api/cuentas', cuentasRouter);
+app.use('/api/prestamos', prestamosRouter);
 app.listen(PORT, () => {
     console.log(`Servidor corriendo en el puerto ${PORT}`);
     aplicarEsquemaAlArrancar().then(() => iniciarBackupsAutomaticos());

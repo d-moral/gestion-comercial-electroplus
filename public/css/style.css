@@ -711,3 +711,12 @@ img.marca-icono {
     background: #dbeafe;
     color: #1d4ed8;
 }
+
+.tab-oculta {
+    display: none !important;
+}
+
+.tabs-clientes {
+    justify-content: flex-start;
+    gap: 0.5rem;
+}

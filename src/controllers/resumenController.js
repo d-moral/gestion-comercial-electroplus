@@ -29,7 +29,7 @@ async function obtener(req, res) {
         // para que ambos números coincidan.
         const [datos, deudores] = await Promise.all([
             Resumen.calcular(desde, hasta),
-            Cobro.deudores()
+            Cobro.deudores('venta')
         ]);
 
         const totalCobradoCent = datos.cobros.reduce(

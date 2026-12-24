@@ -19,6 +19,7 @@
             <button class="menu-item active" data-panel="inicio">Resumen</button>
             <button class="menu-item" data-panel="clientes">Clientes</button>
             <button class="menu-item" data-panel="ventas">Ventas</button>
+            <button class="menu-item" data-panel="prestamos">Préstamos</button>
             <button class="menu-item" data-panel="cobros">Cobros</button>
             <button class="menu-item" data-panel="gastos">Gastos</button>
             <button class="menu-item" data-panel="proveedores">Proveedores</button>
@@ -63,7 +64,30 @@
                 <button id="btn-nuevo-cliente" class="btn">+ Nuevo cliente</button>
             </div>
 
-            <div class="tarjeta">
+            <div class="panel-encabezado tabs-clientes">
+                <button type="button" class="btn" data-tab="todos">Todos</button>
+                <button type="button" class="btn-secundario" data-tab="prestamos">Con préstamos</button>
+            </div>
+
+            <div id="clientes-con-prestamos" class="tarjeta tab-oculta">
+                <div class="tabla-contenedor">
+                    <table class="tabla">
+                        <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Teléfono</th>
+                            <th class="num">Préstamos activos</th>
+                            <th class="num">Debe</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="tabla-deudores-prestamo"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="clientes-todos" class="tarjeta">
                 <input type="text" id="busqueda-clientes" class="input"
                        placeholder="Buscar por nombre, DNI o teléfono..." autocomplete="off">
 
@@ -140,10 +164,48 @@
                 </div>
             </div>
         </section>
+        <section id="panel-prestamos" class="panel">
+            <div class="panel-encabezado">
+                <h2>Préstamos</h2>
+                <div>
+                    <button type="button" id="btn-cobros-prestamos" class="btn-secundario">Ver cobros</button>
+                    <button id="btn-nuevo-prestamo" class="btn">+ Nuevo préstamo</button>
+                </div>
+            </div>
+            <div id="balance-prestamos" class="venta-totales"></div>
+            <p id="prestamos-filtro" class="hidden">
+                <span></span> <button type="button" class="btn-link">Ver todos</button>
+            </p>
+            <div class="tarjeta">
+                <div class="tabla-contenedor">
+                    <table class="tabla">
+                        <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Cliente</th>
+                            <th class="num">Prestado</th>
+                            <th class="num">%</th>
+                            <th class="num">A devolver</th>
+                            <th>Cuotas</th>
+                            <th class="num">Saldo</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="tabla-prestamos"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
         <section id="panel-cobros" class="panel">
             <div class="panel-encabezado">
                 <h2>Cobros</h2>
                 <button id="btn-actualizar-cobros" class="btn-secundario">Actualizar</button>
+            </div>
+
+            <div class="panel-encabezado tabs-clientes">
+                <button type="button" class="btn" data-cobros="venta">Ventas</button>
+                <button type="button" class="btn-secundario" data-cobros="prestamo">Préstamos</button>
             </div>
 
             <div id="cobros-resumen" class="venta-totales cobros-resumen"></div>
@@ -509,6 +571,93 @@
         </div>
     </div>
 </div>
+<div id="modal-detalle-prestamo" class="modal hidden">
+    <div class="modal-contenido modal-ancho">
+        <h3>Detalle del préstamo</h3>
+        <div id="detalle-prestamo-cuerpo"></div>
+        <div class="modal-acciones">
+            <button type="button" id="btn-cerrar-detalle-prestamo" class="btn-secundario">Cerrar</button>
+        </div>
+    </div>
+</div>
+<div id="modal-prestamo" class="modal hidden">
+    <div class="modal-contenido modal-ancho">
+        <h3>Nuevo préstamo</h3>
+        <form id="form-prestamo">
+            <div class="fila-form">
+                <label>Buscar cliente
+                    <input type="text" id="prestamo-busqueda" class="input" placeholder="Nombre, DNI o teléfono..." autocomplete="off">
+                </label>
+                <label>Cliente *
+                    <select id="prestamo-cliente" class="input" required></select>
+                </label>
+                <label>Fecha
+                    <input type="date" id="prestamo-fecha" class="input" required>
+                </label>
+            </div>
+            <div class="fila-plan">
+                <label>Monto prestado *
+                    <input type="number" id="prestamo-monto" class="input" min="0.01" step="0.01" required>
+                </label>
+                <label>Porcentaje de cobro (%) *
+                    <input type="number" id="prestamo-porcentaje" class="input" min="0" max="1000" step="0.01" required>
+                </label>
+            </div>
+            <div class="fila-plan">
+                <label>Frecuencia
+                    <select id="prestamo-frecuencia" class="input">
+                        <option value="semanal" selected>Semanal</option>
+                        <option value="quincenal">Quincenal</option>
+                        <option value="mensual">Mensual</option>
+                    </select>
+                </label>
+                <label>Cantidad de cuotas
+                    <input type="number" id="prestamo-cuotas" class="input" min="1" max="60" step="1" value="1" required>
+                </label>
+                <label>Primer vencimiento
+                    <input type="date" id="prestamo-primer" class="input" required>
+                </label>
+            </div>
+            <label class="check-dias-fijos">
+                <input type="checkbox" id="prestamo-dias-activar"> Usar días fijos de vencimiento
+            </label>
+            <div id="prestamo-dias" class="fila-plan hidden">
+                <label id="prestamo-campo-semana">Día de la semana
+                    <select id="prestamo-dia-semana" class="input">
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6">Sábado</option>
+                        <option value="7">Domingo</option>
+                    </select>
+                </label>
+                <label id="prestamo-campo-dia-1">Día del mes
+                    <input type="number" id="prestamo-dia-1" class="input" min="1" max="31">
+                </label>
+                <label id="prestamo-campo-dia-2">Segundo día del mes
+                    <input type="number" id="prestamo-dia-2" class="input" min="1" max="31">
+                </label>
+            </div>
+            <label class="label-obs">Observaciones
+                <textarea id="prestamo-observaciones" class="input" rows="2"></textarea>
+            </label>
+            <div class="venta-totales">
+                <div><span class="etiqueta">Interés</span><strong id="prestamo-total-interes"></strong></div>
+                <div><span class="etiqueta">Devuelve</span><strong id="prestamo-total-devolver"></strong></div>
+                <div><span class="etiqueta">Cada cuota</span><strong id="prestamo-total-cuota"></strong></div>
+            </div>
+            <p id="prestamo-error" class="mensaje-error hidden"></p>
+            <div class="modal-acciones">
+                <button type="button" id="btn-cancelar-prestamo" class="btn-secundario">Cancelar</button>
+                <button type="submit" class="btn">Guardar préstamo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script src="js/app.js"></script>
+<script src="js/prestamos.js"></script>
 </body>
 </html>

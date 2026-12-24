@@ -302,4 +302,4 @@ async function actualizar(req, res) {
     }
 }
 
-module.exports = { listar, obtenerUna, crear, actualizar, anular, remito };
+module.exports = { listar, obtenerUna, crear, actualizar, anular, remito, validarPlan, fechaValida, textoOpcional };

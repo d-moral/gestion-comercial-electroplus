@@ -10,9 +10,15 @@ function mostrarPanel(nombre) {
     if (nombre === 'clientes') {
         cerrarCuentaCliente();
         cargarClientes();
+        cargarDeudoresPrestamo();
     }
     if (nombre === 'ventas') cargarVentas();
-    if (nombre === 'cobros') return cargarCobros();
+    if (nombre === 'prestamos') cargarPrestamos();
+    if (nombre === 'cobros') {
+        const tipo = tipoCobrosPedido;
+        tipoCobrosPedido = 'venta';
+        return seleccionarCobros(tipo);
+    }
     if (nombre === 'gastos') cargarGastos();
     if (nombre === 'inicio') cargarResumen();
     if (nombre === 'proveedores') cargarProveedores();
@@ -1024,12 +1030,12 @@ function tablaAgenda(cuotas, tipo, mensajeVacio) {
         <tr>
             <td>${escaparHtml(f.cliente_nombre)}</td>
             <td>${escaparHtml(f.cliente_telefono || '-')}</td>
-            <td>Venta #${f.venta_id} (cuota ${f.numero}/${f.total_cuotas})</td>
+                        <td>${f.tipo === 'prestamo' ? 'Préstamo' : 'Venta'} #${f.origen_id} (cuota ${f.numero}/${f.total_cuotas})</td>
             <td>${formatearFecha(f.vencimiento)}</td>
             <td class="num">${dinero(f.saldo)}</td>
             <td>${cuandoVence(f, tipo)}</td>
             <td class="acciones">
-                <button class="btn-link" data-accion="ver-venta" data-id="${f.venta_id}">Ver / cobrar</button>
+                <button class="btn-link" data-accion="ver-${f.tipo}" data-id="${f.origen_id}">Ver / cobrar</button>
             </td>
         </tr>
     `).join('');
@@ -1040,7 +1046,7 @@ function tablaAgenda(cuotas, tipo, mensajeVacio) {
             <tr>
                 <th>Cliente</th>
                 <th>Teléfono</th>
-                <th>Venta</th>
+                <th>Concepto</th>
                 <th>Vence</th>
                 <th class="num">Saldo</th>
                 <th>Estado</th>
@@ -1073,7 +1079,7 @@ function tablaDeudores(clientes) {
             <tr>
                 <th>Cliente</th>
                 <th>Teléfono</th>
-                <th class="num">Ventas</th>
+                <th class="num">Cuentas</th>
                 <th class="num">Debe en total</th>
                 <th class="num">Vencido</th>
                 <th>Mayor atraso</th>
@@ -1083,12 +1089,23 @@ function tablaDeudores(clientes) {
         </table>`;
 }
 
+let tipoCobros = 'venta';
+let tipoCobrosPedido = 'venta'; // pestaña con la que se abre Cobros
+
+function seleccionarCobros(tipo) {
+    tipoCobros = tipo;
+    document.querySelectorAll('[data-cobros]').forEach(b => {
+        b.className = b.dataset.cobros === tipo ? 'btn' : 'btn-secundario';
+    });
+    return cargarCobros();
+}
+
 async function cargarCobros() {
     const resumen = document.getElementById('cobros-resumen');
     try {
         const [resAgenda, resDeudores] = await Promise.all([
-            fetch('/api/cobros/agenda'),
-            fetch('/api/cobros/deudores')
+            fetch(`/api/cobros/agenda?tipo=${tipoCobros}`),
+            fetch(`/api/cobros/deudores?tipo=${tipoCobros}`)
         ]);
         if (!resAgenda.ok || !resDeudores.ok) throw new Error('Error al cargar');
 

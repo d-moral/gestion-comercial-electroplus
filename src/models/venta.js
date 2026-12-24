@@ -450,4 +450,7 @@ class Venta {
     }
 }
 
+Venta.generarCuotas = generarCuotas;
+Venta.calcularEstadoCuotas = calcularEstadoCuotas;
+
 module.exports = Venta;
